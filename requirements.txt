@@ -1,0 +1,10 @@
+torch>=2.1
+numpy
+jiwer>=3.0
+python-Levenshtein
+editdistance
+transformers
+librosa
+opencv-python
+scikit-image
+torchvision
