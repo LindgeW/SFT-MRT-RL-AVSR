@@ -158,7 +158,7 @@ class MRT_DPO_Trainer:
             return w_i * len(hyp_str.split())
 
         # 使用 jiwer 直接获取精确的 S, D, I 统计
-        measures = jiwer.compute_measures(ref_str, hyp_str)
+        measures = (jiwer.process_words(ref_str, hyp_str) if hasattr(jiwer, 'process_words') else jiwer.compute_measures(ref_str, hyp_str))
 
         S = measures['substitutions']
         D = measures['deletions']
@@ -175,6 +175,8 @@ class MRT_DPO_Trainer:
         tgt_tokens: [B, L]
         """
         batch_size = vid_inp.size(0)
+        was_training = self.model.training
+        self.model.eval()  # Deterministic N-best generation and behavior/reference scoring.
         
         # -------------------------------------------
         # Step 1: Encoder 前向 (只做一次)
@@ -247,6 +249,7 @@ class MRT_DPO_Trainer:
             # dpo_rejected: [Batch, Max_Len]
             dpo_rejected = pad_sequence(dpo_rejected_tokens, batch_first=True, padding_value=0).to(self.device)
 
+        self.model.train(was_training)
         # -------------------------------------------
         # Step 3: Policy Model 计算 Log-Probs (With Grad)
         # -------------------------------------------
@@ -255,7 +258,8 @@ class MRT_DPO_Trainer:
         mrt_mem_expanded = enc_memory.repeat_interleave(n_best + 1, dim=0)
         #mrt_mask_expanded = mem_mask.repeat_interleave(n_best + 1, dim=0)
         src_lens_expanded = src_lens.repeat_interleave(n_best + 1, dim=0)
-        tgt_lens_expanded = tgt_lens.repeat_interleave(n_best + 1, dim=0)
+        #tgt_lens_expanded = tgt_lens.repeat_interleave(n_best + 1, dim=0)
+        tgt_lens_expanded = (mrt_inputs != self.pad_id).long().sum(dim=-1).clamp(min=1)
         
         # 得到 [Batch * (N+1)]
         #all_mrt_logps = self.get_batch_log_probs(self.model, mrt_inputs, mrt_mem_expanded, mrt_mask_expanded)
@@ -270,8 +274,10 @@ class MRT_DPO_Trainer:
         # Rejected 比较麻烦，它在 MRT 列表里的位置不固定
         # 为了代码简单，我们单独算一次 Rejected 的概率 (稍微多花点计算量，但逻辑清晰) 或者从 all_mrt_logps 中根据 worst_idx 提取
         #policy_rejected_logps = self.get_batch_log_probs(self.model, dpo_rejected, enc_memory, mem_mask)
-        policy_rejected_logps = self.get_batch_log_probs(self.model, dpo_rejected, enc_memory, src_lens, tgt_lens)
-
+        #policy_rejected_logps = self.get_batch_log_probs(self.model, dpo_rejected, enc_memory, src_lens, tgt_lens)
+        rejected_lens = (dpo_rejected != self.pad_id).long().sum(dim=-1).clamp(min=1)
+        policy_rejected_logps = self.get_batch_log_probs(self.model, dpo_rejected, enc_memory, src_lens, rejected_lens)
+        
         # -------------------------------------------
         # Step 4: Reference Model 计算 Log-Probs (No Grad)
         # -------------------------------------------
