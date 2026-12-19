@@ -18,8 +18,7 @@
 The active GRPO path is `MRT_GRPO_Trainer_MultiStep`: it stores behavior-policy token log-probs, uses a frozen SFT reference, and applies standard group-relative advantages and clipped updates. Candidate-specific decoder lengths are derived from candidate tokens.
 
 ### Reproducibility notes
-- Install dependencies from `requirements.txt` and place the datasets, NoiseX-92 files, vocabulary files, and SFT checkpoint at the paths configured in the trainers.
-- GRID evaluation currently uses babble noise at -5 dB, whereas CMLR evaluation uses clean audio; report these as different evaluation conditions.
+- Install dependencies from `requirements.txt` and place the datasets, noise files, vocabulary files, and SFT checkpoint at the paths configured in the trainers.
 - Beam-search N-best groups are deterministic and may contain near-duplicates. For stronger GRPO exploration, add temperature/top-k/top-p sampling and report the active-group ratio.
 - Model-quality validation requires the original multimodal data and checkpoints; tensor-level regression tests alone do not establish a WER improvement.
 
