@@ -124,9 +124,11 @@ def batch_spec_augment(mel_spec, freq_masking_para=10, time_masking_para=30, fre
     return mel_spec
 
 
-
-def spec_augment(mel_spec, freq_mask_param=30, time_mask_param=40, num_freq_masks=2, num_time_masks=2):
-    """mel_spec: (F, T) tensor"""
+def spec_augment_tensor(mel_spec, freq_mask_param=30, time_mask_param=40, num_freq_masks=2, num_time_masks=2):
+    """
+        mel_spec: (F, T) tensor
+        Tensor variant; kept separate so it does not shadow the NumPy implementation.
+    """
     augmented = mel_spec.clone()
     F, T = augmented.shape
     # ----- Frequency Masking -----
